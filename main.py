@@ -1,6 +1,5 @@
 import numpy as np
 from matplotlib import pyplot as plt
-from scipy.optimize import curve_fit
 
 
 class Spline:
@@ -51,7 +50,7 @@ class Spline:
         )
 
 
-def expensive_function(r):
+def j_par_prime(r):
     # j_par_prime, probably not that expensive
     qa = 8
     q0 = 2
@@ -62,28 +61,87 @@ def expensive_function(r):
     return -8 * b / c
 
 
-def main():
-    n_samples = 15
-    t = np.linspace(0, 1, 500)
+def linterp(t, x, y):
+    assert t >= x[0] and t <= x[-1]
+    if t == x[0]:
+        return y[0]
+    if t == x[-1]:
+        return y[-1]
+    for i in range(0, np.size(x)):
+        if t < x[i + 1]:
+            break
+    return y[i] + (t - x[i]) * (y[i + 1] - y[i]) / (x[i + 1] - x[i])
 
-    extents = np.linspace(0, 1, n_samples)
-    points = expensive_function(extents)
-    spline = Spline(extents, points)
-    error = []
-    interp_data = []
-    for i in t:
-        interp_data.append(spline(i))
-        error.append(expensive_function(i) - spline(i))
-    fig, axes = plt.subplots(2)
+
+def nearest_neighbour(t, x, y):
+    assert t >= x[0] and t <= x[-1]
+    if t == x[0]:
+        return y[0]
+    if t == x[-1]:
+        return y[-1]
+    for i in range(0, np.size(x)):
+        if t < x[i + 1]:
+            break
+    if (t - x[i]) > (x[i + 1] - t):
+        return y[i + 1]
+    else:
+        return y[i]
+
+
+def plot_interpolation(t, test_func, spl_interp, lin_interp, nrn_interp):
+    fig, axes = plt.subplots(3)
     axes[0].set_title("Spline Interpolation")
-    axes[0].plot(t, expensive_function(t), label="dataset", color="black", lw=0.5)
-    axes[0].plot(t, interp_data, lw=0.5, ls="dashed")
-    axes[0].scatter(extents, points, s=5)
-    axes[1].set_title("Error")
-    axes[1].plot(t, error, lw=0.5)
-    axes[1].scatter(extents, np.zeros_like(extents), s=5)
+    axes[0].plot(t, test_func(t), label="dataset", color="black", lw=0.5)
+    axes[0].plot(t, spl_interp, lw=0.5, ls="dashed")
+    axes[1].set_title("Linear Interpolation")
+    axes[1].plot(t, test_func(t), label="dataset", color="black", lw=0.5)
+    axes[1].plot(t, lin_interp, lw=0.5, ls="dashed")
+    axes[2].set_title("Nearest Neighbour Interpolation")
+    axes[2].plot(t, test_func(t), label="dataset", color="black", lw=0.5)
+    axes[2].plot(t, nrn_interp, lw=0.5, ls="dashed")
     plt.tight_layout()
-    plt.savefig("output.png", dpi=600)
+    plt.savefig("interpolation.png", dpi=600)
+
+
+def plot_errors(t, spl_error, lin_error, nrn_error, extents):
+    plt.plot(t, spl_error, lw=0.5, label="Spline")
+    plt.plot(t, lin_error, lw=0.5, label="Linear")
+    # plt.plot(t, nrn_error, lw=0.5, label="NN")
+    plt.suptitle("Error")
+    plt.legend(title="Method")
+    plt.scatter(extents, np.zeros_like(extents), s=5)
+    plt.tight_layout()
+    plt.savefig("error.png", dpi=600)
+
+
+def main():
+    n_samples = 24
+    range = [-0.1, 0.1]
+    t = np.linspace(range[0], range[1], 1000)
+    test_function = (
+        lambda r: 2 * (np.heaviside(r, 1) - 0.5) * np.cos(2 * np.pi * 10 * r)
+    )
+
+    extents = np.linspace(range[0], range[1], n_samples)
+    points = test_function(extents)
+    spline = Spline(extents, points)
+    full_data = []
+    spl_interp = []
+    lin_interp = []
+    nrn_interp = []
+    spl_error = []
+    lin_error = []
+    nrn_error = []
+    for i in t:
+        spl_interp.append(spline(i))
+        lin_interp.append(linterp(i, extents, points))
+        nrn_interp.append(nearest_neighbour(i, extents, points))
+        full_data.append(test_function(i))
+    spl_error = np.asarray(full_data) - np.asarray(spl_interp)
+    lin_error = np.asarray(full_data) - np.asarray(lin_interp)
+    nrn_error = np.asarray(full_data) - np.asarray(nrn_interp)
+    plot_errors(t, spl_error, lin_error, nrn_error, extents)
+    plot_interpolation(t, test_function, spl_interp, lin_interp, nrn_interp)
 
 
 if __name__ == "__main__":
