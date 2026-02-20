@@ -1,15 +1,22 @@
 import numpy as np
 from matplotlib import pyplot as plt
+import numpy.typing as npt # For type hints
 
 
 class Spline:
     def __init__(self, x, y):
+        """
+        Create a spline, with two arrays of x and y samples.
+
+        :param x: positions of the knots
+        :param y: values of the knots
+        """
         self.x = x
         self.y = y
-        self.m = self.init_gradient()
+        self.m = self.__init_gradient()
 
     def __call__(self, x):
-        """Sample the spline interpolation at the point x, does a bounds check."""
+        """Sample the spline at a given position, x"""
         assert x >= self.x[0] and x <= self.x[-1]
         if x == self.x[0]:
             return self.y[0]
@@ -18,9 +25,12 @@ class Spline:
         for i in range(0, np.size(self.x)):
             if x < self.x[i + 1]:
                 break
-        return self.sample(x, self.x[i : i + 2], self.y[i : i + 2], self.m[i : i + 2])
+        return self.__sample(x, self.x[i : i + 2], self.y[i : i + 2], self.m[i : i + 2])
 
-    def init_gradient(self):
+    def __init_gradient(self):
+        """
+        Generate the gradients, m, to be assigned to each knot on the spline
+        """
         m = []
         m.append((self.y[1] - self.y[0]) / (self.x[1] - self.x[0]))
         for k in range(1, np.size(self.x) - 1):
@@ -34,7 +44,7 @@ class Spline:
         m.append((self.y[-1] - self.y[-2]) / (self.x[-1] - self.x[-2]))
         return m
 
-    def sample(self, x0, x, p, m):
+    def __sample(self, x0, x, p, m):
         t = (x0 - x[0]) / (x[1] - x[0])
         t3 = np.power(t, 3)
         t2 = np.power(t, 2)
@@ -51,7 +61,10 @@ class Spline:
 
 
 def j_par_prime(r):
-    # j_par_prime, probably not that expensive
+    """
+    Radial gradient of the parallel current density
+    An example function, doesn't really matter.
+    """
     qa = 8
     q0 = 2
     a = 1
@@ -106,7 +119,7 @@ def plot_interpolation(t, test_func, spl_interp, lin_interp, nrn_interp):
 def plot_errors(t, spl_error, lin_error, nrn_error, extents):
     plt.plot(t, spl_error, lw=0.5, label="Spline")
     plt.plot(t, lin_error, lw=0.5, label="Linear")
-    # plt.plot(t, nrn_error, lw=0.5, label="NN")
+    plt.plot(t, nrn_error, lw=0.5, label="NN")
     plt.suptitle("Error")
     plt.legend(title="Method")
     plt.scatter(extents, np.zeros_like(extents), s=5)
@@ -115,15 +128,13 @@ def plot_errors(t, spl_error, lin_error, nrn_error, extents):
 
 
 def main():
-    n_samples = 24
-    range = [-0.1, 0.1]
+    # Generate our "data"
+    n_samples = 10
+    range = [0, 1]
     t = np.linspace(range[0], range[1], 1000)
-    test_function = (
-        lambda r: 2 * (np.heaviside(r, 1) - 0.5) * np.cos(2 * np.pi * 10 * r)
-    )
-
     extents = np.linspace(range[0], range[1], n_samples)
-    points = test_function(extents)
+    points = j_par_prime(extents)
+
     spline = Spline(extents, points)
     full_data = []
     spl_interp = []
@@ -136,12 +147,12 @@ def main():
         spl_interp.append(spline(i))
         lin_interp.append(linterp(i, extents, points))
         nrn_interp.append(nearest_neighbour(i, extents, points))
-        full_data.append(test_function(i))
+        full_data.append(j_par_prime(i))
     spl_error = np.asarray(full_data) - np.asarray(spl_interp)
     lin_error = np.asarray(full_data) - np.asarray(lin_interp)
     nrn_error = np.asarray(full_data) - np.asarray(nrn_interp)
     plot_errors(t, spl_error, lin_error, nrn_error, extents)
-    plot_interpolation(t, test_function, spl_interp, lin_interp, nrn_interp)
+    plot_interpolation(t, j_par_prime, spl_interp, lin_interp, nrn_interp)
 
 
 if __name__ == "__main__":
